@@ -11,7 +11,7 @@ A responsive, Myntra-inspired fashion storefront built with HTML, CSS and vanill
 - Shopping bag with add/remove and quantity controls
 - Automatic subtotal calculation
 - Demo checkout form (no real payment processing)
-- Excel/CSV upload and worksheet preview (XLSX, XLS, CSV)
+- Excel/CSV upload and worksheet preview (XLSX, XLS, CSV), including embedded XLSX product photos and image URLs
 - Responsive desktop and mobile layout
 
 ## Run locally
@@ -34,4 +34,4 @@ A responsive, Myntra-inspired fashion storefront built with HTML, CSS and vanill
 - Checkout is a demonstration only. It does not collect payment or create a real order.
 
 ## Excel upload tool
-Use the **Upload & view Excel data** section on the homepage. Choose an `.xlsx`, `.xls`, or `.csv` file to preview the first 500 data rows and 30 columns, and switch between worksheets. The spreadsheet is parsed in the browser; it is not sent to the Node.js server. SheetJS is loaded from a CDN, so an internet connection is required for this feature.
+Use the **Upload & view Excel data** section on the homepage. Choose an `.xlsx`, `.xls`, or `.csv` file to preview the first 500 data rows and 30 columns, and switch between worksheets. The spreadsheet is parsed in the browser; it is not sent to the Node.js server. Embedded photos in `.xlsx` files are extracted from worksheet drawings and shown against their anchored rows. For `.csv` and legacy `.xls`, add an `Image URL` (or `Photo`, `Picture`, `Product Image`) column containing a direct `https://` image link. SheetJS and JSZip are loaded from CDNs, so an internet connection is required for spreadsheet and embedded-image parsing.

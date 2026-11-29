@@ -30,41 +30,95 @@ $("#checkoutForm").onsubmit=e=>{e.preventDefault();cart=[];updateBag();closeAll(
 $("#newsletterForm").onsubmit=e=>{e.preventDefault();e.target.reset();toast("You're on the list. Welcome to S2Fashions!");};
 renderProducts();updateBag();
 
-// Excel/CSV import: files are parsed locally in the browser with SheetJS.
-let importedWorkbook=null;
+// Excel/CSV import with product-photo preview. XLSX embedded images are
+// extracted from the workbook drawing files; CSV/XLS can use an Image URL column.
+let importedWorkbook=null, importedFileBuffer=null, embeddedPhotosBySheet={};
 const excelInput=document.querySelector("#excelFile");
 if(excelInput){
   excelInput.addEventListener("change",async e=>{
     const file=e.target.files[0]; if(!file)return;
     const status=document.querySelector("#excelStatus"), results=document.querySelector("#excelResults");
-    status.classList.remove("error"); status.textContent="Reading your file…"; results.hidden=true;
+    status.classList.remove("error"); status.textContent="Reading your file and looking for product photos…"; results.hidden=true;
     try{
       if(!window.XLSX)throw new Error("The spreadsheet reader could not load. Check your internet connection and try again.");
-      const data=await file.arrayBuffer();
-      importedWorkbook=XLSX.read(data,{type:"array",cellDates:true});
+      importedFileBuffer=await file.arrayBuffer();
+      importedWorkbook=XLSX.read(importedFileBuffer,{type:"array",cellDates:true});
       if(!importedWorkbook.SheetNames.length)throw new Error("No worksheets were found in this file.");
+      embeddedPhotosBySheet={};
+      if(file.name.toLowerCase().endsWith(".xlsx") && window.JSZip){
+        try{embeddedPhotosBySheet=await extractWorkbookPhotos(importedFileBuffer,importedWorkbook);}catch(photoErr){console.warn("Embedded photo extraction:",photoErr);}
+      }
       document.querySelector("#excelFileName").textContent=file.name;
       const select=document.querySelector("#sheetSelect");
       select.replaceChildren(...importedWorkbook.SheetNames.map(name=>{const opt=document.createElement("option");opt.value=name;opt.textContent=name;return opt;}));
       select.onchange=renderExcelSheet;
       renderExcelSheet(); results.hidden=false;
-      status.textContent=`File ready: ${file.name}`;
+      const photoCount=Object.values(embeddedPhotosBySheet).reduce((n,photos)=>n+Object.keys(photos).length,0);
+      status.textContent=`File ready: ${file.name}${photoCount?` · ${photoCount} embedded photo(s) found`:" · Use an Image URL column for photos if the file has no embedded pictures."}`;
     }catch(err){status.textContent=err.message||"Could not read this file.";status.classList.add("error");}
   });
 }
+function normalizeZipPath(path){const parts=[];for(const part of path.split("/")){if(!part||part===".")continue;if(part==="..")parts.pop();else parts.push(part);}return parts.join("/");}
+async function extractWorkbookPhotos(buffer,workbook){
+  const zip=await JSZip.loadAsync(buffer), parser=new DOMParser(), result={};
+  const readXml=async path=>{const f=zip.file(path);return f?parser.parseFromString(await f.async("text"),"application/xml"):null;};
+  const wb=await readXml("xl/workbook.xml"), wbRel=await readXml("xl/_rels/workbook.xml.rels");
+  if(!wb||!wbRel)return result;
+  const relTargets={};[...wbRel.getElementsByTagName("Relationship")].forEach(r=>relTargets[r.getAttribute("Id")]=normalizeZipPath("xl/"+r.getAttribute("Target")));
+  const sheets=[...wb.getElementsByTagName("sheet")];
+  for(const sheetNode of sheets){
+    const sheetName=sheetNode.getAttribute("name"), rid=sheetNode.getAttribute("r:id")||sheetNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id"), sheetPath=relTargets[rid];
+    if(!sheetPath)continue;
+    const relPath=sheetPath.replace(/([^/]+)$/,"_rels/$1.rels"), sheetRel=await readXml(relPath);
+    if(!sheetRel)continue;
+    const drawingRel=[...sheetRel.getElementsByTagName("Relationship")].find(r=>(r.getAttribute("Type")||"").endsWith("/drawing"));
+    if(!drawingRel)continue;
+    const drawingPath=normalizeZipPath(sheetPath.substring(0,sheetPath.lastIndexOf("/")+1)+drawingRel.getAttribute("Target"));
+    const drawing=await readXml(drawingPath); if(!drawing)continue;
+    const drawingRelPath=drawingPath.replace(/([^/]+)$/,"_rels/$1.rels"), drawingRels=await readXml(drawingRelPath);
+    if(!drawingRels)continue;
+    const media={};[...drawingRels.getElementsByTagName("Relationship")].forEach(r=>media[r.getAttribute("Id")]=normalizeZipPath(drawingPath.substring(0,drawingPath.lastIndexOf("/")+1)+r.getAttribute("Target")));
+    const photos={};
+    const anchors=[...drawing.getElementsByTagName("twoCellAnchor"),...drawing.getElementsByTagName("oneCellAnchor")];
+    for(const anchor of anchors){
+      const from=anchor.getElementsByTagName("from")[0], blip=anchor.getElementsByTagName("blip")[0]; if(!from||!blip)continue;
+      const row=Number(from.getElementsByTagName("row")[0]?.textContent||0)+1;
+      const embed=blip.getAttribute("r:embed")||blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","embed"), mediaPath=media[embed], mediaFile=mediaPath&&zip.file(mediaPath);
+      if(!mediaFile)continue;
+      const ext=(mediaPath.split(".").pop()||"png").toLowerCase(), mime=({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"})[ext]||"image/png";
+      photos[row]=`data:${mime};base64,${await mediaFile.async("base64")}`;
+    }
+    result[sheetName]=photos;
+  }
+  return result;
+}
 function renderExcelSheet(){
   if(!importedWorkbook)return;
-  const name=document.querySelector("#sheetSelect").value;
-  const sheet=importedWorkbook.Sheets[name];
+  const name=document.querySelector("#sheetSelect").value, sheet=importedWorkbook.Sheets[name];
   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});
   const limited=rows.slice(0,501).map(row=>row.slice(0,30));
   const maxCols=Math.max(0,...limited.map(row=>row.length));
   const table=document.querySelector("#excelTable"); table.replaceChildren();
   if(!limited.length||!maxCols){const p=document.createElement("p");p.textContent="This worksheet is empty.";table.append(p);document.querySelector("#excelMeta").textContent=" · 0 rows";return;}
+  const headers=limited[0].map(v=>String(v??""));
+  const photoCol=headers.findIndex(h=>/^(image|images|photo|photos|picture|product image|image url|photo url|image_url)$/i.test(h.trim()));
+  const embedded=embeddedPhotosBySheet[name]||{};
+  const hasPhotos=photoCol>=0||Object.keys(embedded).length>0;
   const thead=document.createElement("thead"),headRow=document.createElement("tr");
-  for(let i=0;i<maxCols;i++){const th=document.createElement("th");th.textContent=String(limited[0][i]??`Column ${i+1}`);headRow.append(th);} thead.append(headRow);table.append(thead);
+  for(let i=0;i<maxCols;i++){const th=document.createElement("th");th.textContent=headers[i]||`Column ${i+1}`;headRow.append(th);} 
+  if(hasPhotos){const th=document.createElement("th");th.textContent="Product photo";headRow.append(th);} thead.append(headRow);table.append(thead);
   const tbody=document.createElement("tbody");
-  limited.slice(1).forEach(row=>{const tr=document.createElement("tr");for(let i=0;i<maxCols;i++){const td=document.createElement("td");td.textContent=String(row[i]??"");td.title=td.textContent;tr.append(td);}tbody.append(tr);});table.append(tbody);
-  const totalRows=Math.max(0,rows.length-1);
-  document.querySelector("#excelMeta").textContent=` · ${totalRows} data rows · ${maxCols} columns${totalRows>500||maxCols>30?" · preview limited":""}`;
+  limited.slice(1).forEach((row,index)=>{
+    const tr=document.createElement("tr");
+    for(let i=0;i<maxCols;i++){const td=document.createElement("td");td.textContent=String(row[i]??"");td.title=td.textContent;tr.append(td);}
+    if(hasPhotos){const td=document.createElement("td"), img=document.createElement("img");
+      const cellUrl=photoCol>=0?String(row[photoCol]||"").trim():"";
+      const embeddedUrl=embedded[index+2];
+      if(embeddedUrl||/^https?:\/\//i.test(cellUrl)){img.src=embeddedUrl||cellUrl;img.alt="Product photo";img.className="excel-photo";td.append(img);}else{td.textContent="No photo";td.className="excel-no-photo";}
+      tr.append(td);
+    }
+    tbody.append(tr);
+  });table.append(tbody);
+  const totalRows=Math.max(0,rows.length-1), photoCount=Object.keys(embedded).length;
+  document.querySelector("#excelMeta").textContent=` · ${totalRows} data rows · ${maxCols} columns${hasPhotos?` · ${photoCount} embedded photos` : " · no photo column detected"}${totalRows>500||maxCols>30?" · preview limited":""}`;
 }

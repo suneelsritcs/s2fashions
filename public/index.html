@@ -79,10 +79,10 @@
     </section>
 
     <section class="excel-section" id="excel-tools">
-      <div class="section-heading"><div><p class="eyebrow">DATA IMPORT TOOL</p><h2>Upload & view <em>Excel data</em></h2></div><p class="muted">Read spreadsheets and preview their contents.</p></div>
+      <div class="section-heading"><div><p class="eyebrow">DATA IMPORT TOOL</p><h2>Upload & view <em>Excel data</em></h2></div><p class="muted">Preview spreadsheet data and product photos, including pictures embedded in XLSX files.</p></div>
       <div class="excel-panel">
         <div class="excel-upload-row">
-          <div class="excel-upload-copy"><span class="excel-file-icon">▦</span><div><b>Choose an Excel file</b><small>Supports .xlsx, .xls and .csv · processed in your browser</small></div></div>
+          <div class="excel-upload-copy"><span class="excel-file-icon">▦</span><div><b>Choose an Excel file</b><small>Supports .xlsx, .xls and .csv · embedded XLSX photos and image URLs</small></div></div>
           <label class="upload-btn" for="excelFile">UPLOAD FILE ↗</label>
           <input id="excelFile" type="file" accept=".xlsx,.xls,.csv" hidden />
         </div>
@@ -90,7 +90,7 @@
         <div id="excelResults" class="excel-results" hidden>
           <div class="excel-result-head"><div><b id="excelFileName">Workbook</b><small id="excelMeta"></small></div><label class="sheet-select-label">Worksheet <select id="sheetSelect"></select></label></div>
           <div class="excel-table-wrap"><table class="excel-table" id="excelTable"></table></div>
-          <p class="excel-footnote">Previewing up to 500 rows and 30 columns. Your file is read locally and is not uploaded to a server.</p>
+          <p class="excel-footnote">Previewing up to 500 rows and 30 columns. Embedded XLSX photos and Image URL columns are displayed beside each row. Files are read locally and are not uploaded to a server.</p>
         </div>
       </div>
     </section>
@@ -128,6 +128,8 @@
   </div>
   <div class="toast" id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="zoom.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
