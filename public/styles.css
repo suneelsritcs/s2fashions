@@ -53,3 +53,10 @@
 
 /* Spreadsheet product photo preview */
 .excel-photo{width:64px;height:76px;object-fit:cover;border-radius:5px;border:1px solid var(--line);display:block}.excel-no-photo{color:#aaa;font-size:9px}
+
+.excel-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+#exportExcelBtn{border:0;cursor:pointer;font:inherit;font-size:11px;letter-spacing:.06em}
+#exportExcelBtn:disabled{opacity:.6;cursor:wait}
+@media(max-width:700px){.excel-actions{width:100%;justify-content:space-between}.excel-result-head{align-items:flex-start;gap:12px;flex-direction:column}}
+
+.excel-json-panel{margin:14px 0;border:1px solid var(--line);background:#fbfaf8;padding:12px}.excel-json-panel b{font-size:11px}.excel-json-panel pre{max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:9px;color:#514840;margin:8px 0 0}.excel-table input[type=checkbox]{accent-color:#25213a;width:15px;height:15px}

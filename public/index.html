@@ -88,8 +88,8 @@
         </div>
         <div id="excelStatus" class="excel-status" aria-live="polite">No file selected yet.</div>
         <div id="excelResults" class="excel-results" hidden>
-          <div class="excel-result-head"><div><b id="excelFileName">Workbook</b><small id="excelMeta"></small></div><label class="sheet-select-label">Worksheet <select id="sheetSelect"></select></label></div>
-          <div class="excel-table-wrap"><table class="excel-table" id="excelTable"></table></div>
+          <div class="excel-result-head"><div><b id="excelFileName">Workbook</b><small id="excelMeta"></small></div><div class="excel-actions"><label class="sheet-select-label">Worksheet <select id="sheetSelect"></select></label><button type="button" class="upload-btn" id="downloadJsonBtn">DOWNLOAD JSON ↓</button><button type="button" class="upload-btn" id="exportExcelBtn">DOWNLOAD SELECTED AS EXCEL ↓</button></div></div>
+          <p class="excel-footnote">Select the product rows you want to include in the converted workbook. The JSON preview is generated automatically after upload.</p><div class="excel-json-panel"><b>Generated JSON</b><pre id="excelJsonPreview">Upload a workbook to generate JSON.</pre></div><div class="excel-table-wrap"><table class="excel-table" id="excelTable"></table></div>
           <p class="excel-footnote">Previewing up to 500 rows and 30 columns. Embedded XLSX photos, WPS/Kingsoft DISPIMG images and Image URL columns are displayed beside each row. Common Chinese column headings are converted to English. Files are read locally and are not uploaded to a server.</p>
         </div>
       </div>
@@ -129,6 +129,7 @@
   <div class="toast" id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="zoom.js"></script>
   <script src="app.js"></script>
 </body>
