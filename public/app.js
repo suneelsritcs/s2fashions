@@ -53,7 +53,7 @@ if(excelInput){
       select.replaceChildren(...importedWorkbook.SheetNames.map(name=>{const opt=document.createElement("option");opt.value=name;opt.textContent=name;return opt;}));
       select.onchange=renderExcelSheet;
       renderExcelSheet(); results.hidden=false;
-      const photoCount=Object.values(embeddedPhotosBySheet).reduce((n,photos)=>n+Object.keys(photos).length,0);
+      const photoCount=Object.entries(embeddedPhotosBySheet).reduce((n,[key,photos])=>n+(key==="__cellImages"?Object.keys(photos).length:Object.keys(photos).length),0);
       status.textContent=`File ready: ${file.name}${photoCount?` · ${photoCount} embedded photo(s) found`:" · Use an Image URL column for photos if the file has no embedded pictures."}`;
     }catch(err){status.textContent=err.message||"Could not read this file.";status.classList.add("error");}
   });
@@ -86,6 +86,28 @@ async function extractWorkbookPhotos(buffer,workbook){
   const wb=await readXml("xl/workbook.xml"), wbRel=await readXml("xl/_rels/workbook.xml.rels");
   if(!wb||!wbRel)return result;
   const relTargets=relMap(wbRel);
+
+  // WPS/Kingsoft and some Excel workbooks store in-cell pictures in
+  // xl/cellimages.xml and reference them from cells with =DISPIMG("ID_...",1).
+  // Resolve those IDs to image data URLs before processing worksheet drawings.
+  const cellImages=await readXml("xl/cellimages.xml");
+  const cellImageRels=await readXml("xl/_rels/cellimages.xml.rels");
+  if(cellImages&&cellImageRels){
+    const imageTargets=relMap(cellImageRels);
+    for(const pic of xmlByLocalName(cellImages,"pic")){
+      const props=xmlByLocalName(pic,"cNvPr")[0];
+      const imageId=props?.getAttribute("name")||props?.getAttribute("descr")||"";
+      const blip=xmlByLocalName(pic,"blip")[0];
+      const embed=blip?.getAttribute("r:embed")||blip?.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","embed");
+      const mediaPath=resolveZipTarget("xl/cellimages.xml",imageTargets[embed]);
+      const mediaFile=mediaPath&&zip.file(mediaPath);
+      if(!imageId||!mediaFile)continue;
+      const ext=(mediaPath.split(".").pop()||"png").toLowerCase();
+      const mime=({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"})[ext]||"image/png";
+      result.__cellImages=result.__cellImages||{};
+      result.__cellImages[imageId]=`data:${mime};base64,${await mediaFile.async("base64")}`;
+    }
+  }
   for(const sheetNode of xmlByLocalName(wb,"sheet")){
     const sheetName=sheetNode.getAttribute("name");
     const rid=sheetNode.getAttribute("r:id")||sheetNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
@@ -126,10 +148,26 @@ function renderExcelSheet(){
   const maxCols=Math.max(0,...limited.map(row=>row.length));
   const table=document.querySelector("#excelTable"); table.replaceChildren();
   if(!limited.length||!maxCols){const p=document.createElement("p");p.textContent="This worksheet is empty.";table.append(p);document.querySelector("#excelMeta").textContent=" · 0 rows";return;}
-  const headers=limited[0].map(v=>String(v??""));
+  const rawHeaders=limited[0].map(v=>String(v??""));
+  const headerEnglish={
+    "商品编号":"Product ID","商品编码":"Product Code","货号":"SKU","款号":"Style Number",
+    "商品名称":"Product Name","产品名称":"Product Name","名称":"Name","标题":"Title",
+    "品牌":"Brand","分类":"Category","类别":"Category","性别":"Gender",
+    "颜色":"Color","尺码":"Size","尺寸":"Size","价格":"Price","售价":"Selling Price",
+    "原价":"Original Price","市场价":"MRP","库存":"Stock","库存数量":"Stock Quantity",
+    "数量":"Quantity","描述":"Description","商品描述":"Product Description",
+    "图片":"Image","商品图片":"Product Image","产品图片":"Product Image","主图":"Main Image",
+    "图片链接":"Image URL","图片地址":"Image URL","备注":"Notes","状态":"Status"
+  };
+  const headers=rawHeaders.map(h=>headerEnglish[h.trim()]||h);
   const photoCol=headers.findIndex(h=>/(^|\b)(image|images|photo|photos|picture|product image|image url|photo url|image_url|picture url)(\b|$)/i.test(h.trim()));
   const embedded=embeddedPhotosBySheet[name]||{};
-  const hasPhotos=photoCol>=0||Object.keys(embedded).length>0;
+  const cellImageMap=embeddedPhotosBySheet.__cellImages||{};
+  const hasCellImageFormulas=limited.slice(1).some((row,index)=>row.some((_,col)=>{
+    const cell=sheet[XLSX.utils.encode_cell({r:index+1,c:col})];
+    return /DISPIMG\s*\(/i.test(String(cell?.f||cell?.v||""));
+  }));
+  const hasPhotos=photoCol>=0||Object.keys(embedded).length>0||hasCellImageFormulas;
   const thead=document.createElement("thead"),headRow=document.createElement("tr");
   for(let i=0;i<maxCols;i++){const th=document.createElement("th");th.textContent=headers[i]||`Column ${i+1}`;headRow.append(th);} 
   if(hasPhotos){const th=document.createElement("th");th.textContent="Product photo";headRow.append(th);} thead.append(headRow);table.append(thead);
@@ -139,8 +177,19 @@ function renderExcelSheet(){
     for(let i=0;i<maxCols;i++){const td=document.createElement("td");td.textContent=String(row[i]??"");td.title=td.textContent;tr.append(td);}
     if(hasPhotos){const td=document.createElement("td"), img=document.createElement("img");
       const cellUrl=photoCol>=0?String(row[photoCol]||"").trim():"";
-      const embeddedUrl=embedded[index+2];
-      if(embeddedUrl||/^https?:\/\//i.test(cellUrl)){img.src=embeddedUrl||cellUrl;img.alt="Product photo";img.className="excel-photo";td.append(img);}else{td.textContent="No photo";td.className="excel-no-photo";}
+      const worksheetRow=index+2;
+      const embeddedUrl=embedded[worksheetRow];
+      const formulaCells=sheet;
+      let dispimgUrl="";
+      for(let col=0;col<maxCols;col++){
+        const address=XLSX.utils.encode_cell({r:index+1,c:col});
+        const cell=formulaCells[address];
+        const formula=String(cell?.f||cell?.v||"");
+        const match=formula.match(/DISPIMG\s*\(\s*["']([^"']+)["']/i);
+        if(match&&cellImageMap[match[1]]){dispimgUrl=cellImageMap[match[1]];break;}
+      }
+      const directUrl=/^https?:\/\//i.test(cellUrl)?cellUrl:"";
+      if(dispimgUrl||embeddedUrl||directUrl){img.src=dispimgUrl||embeddedUrl||directUrl;img.alt="Product photo";img.className="excel-photo";td.append(img);}else{td.textContent="No photo";td.className="excel-no-photo";}
       tr.append(td);
     }
     tbody.append(tr);
