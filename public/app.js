@@ -1,0 +1,70 @@
+const products = [
+ {id:1,brand:"SUNDAY STUDIO",name:"Printed cotton co-ord set",category:"Women",price:1799,old:2499,tag:"BESTSELLER",image:"https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&w=700&q=85"},
+ {id:2,brand:"URBAN THEORY",name:"Relaxed fit everyday shirt",category:"Men",price:1299,old:1899,tag:"NEW",image:"https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=700&q=85"},
+ {id:3,brand:"LITTLE LOOM",name:"Play-all-day casual set",category:"Kids",price:899,old:1199,tag:"JUST IN",image:"https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?auto=format&fit=crop&w=700&q=85"},
+ {id:4,brand:"FORM & FABLE",name:"Minimal everyday shoulder bag",category:"Accessories",price:1499,old:1999,tag:"TRENDING",image:"https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=700&q=85"},
+ {id:5,brand:"SUNDAY STUDIO",name:"Easy breezy summer dress",category:"Women",price:2199,old:2999,tag:"NEW",image:"https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85"},
+ {id:6,brand:"NORTH NINE",name:"Classic textured polo tee",category:"Men",price:999,old:1499,tag:"DEAL",image:"https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=85"},
+ {id:7,brand:"LITTLE LOOM",name:"Colour-pop kidswear set",category:"Kids",price:749,old:999,tag:"POPULAR",image:"https://images.unsplash.com/photo-1503919005314-30d93d07d823?auto=format&fit=crop&w=700&q=85"},
+ {id:8,brand:"FORM & FABLE",name:"Everyday classic sunglasses",category:"Accessories",price:1199,old:1599,tag:"EDIT PICK",image:"https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=700&q=85"}
+];
+let activeCategory="All", cart=JSON.parse(localStorage.getItem("shoporaCart")||"[]"), wishlist=JSON.parse(localStorage.getItem("shoporaWishlist")||"[]");
+const $=s=>document.querySelector(s), money=n=>"₹"+n.toLocaleString("en-IN");
+function save(){localStorage.setItem("shoporaCart",JSON.stringify(cart));localStorage.setItem("shoporaWishlist",JSON.stringify(wishlist));}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2100);}
+function filteredProducts(){let list=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(`${p.name} ${p.brand} ${p.category}`).toLowerCase().includes($("#searchInput").value.toLowerCase()));const price=$("#priceFilter").value;list=list.filter(p=>price==="all"||(price==="under1000"&&p.price<1000)||(price==="1000to2000"&&p.price>=1000&&p.price<=2000)||(price==="over2000"&&p.price>2000));const sort=$("#sortSelect").value;if(sort==="low")list.sort((a,b)=>a.price-b.price);if(sort==="high")list.sort((a,b)=>b.price-a.price);return list;}
+function renderProducts(){const list=filteredProducts();$("#resultCount").textContent=`${list.length} ${list.length===1?"style":"styles"}`;$("#emptyState").hidden=!!list.length;$("#productGrid").innerHTML=list.map(p=>`<article class="product-card"><div class="product-image"><a class="product-detail-link" href="product.html?id=${p.id}" aria-label="View ${p.name}"><img src="${p.image}" alt="${p.name}" loading="lazy"></a><span class="product-tag">${p.tag}</span><button class="heart-btn ${wishlist.includes(p.id)?"liked":""}" data-wish="${p.id}" aria-label="Add to wishlist">${wishlist.includes(p.id)?"♥":"♡"}</button></div><div class="product-info"><div class="product-brand">${p.brand}</div><a class="product-name product-name-link" href="product.html?id=${p.id}">${p.name}</a><div class="price-line"><b>${money(p.price)}</b><span class="old-price">${money(p.old)}</span><span class="discount">${Math.round((1-p.price/p.old)*100)}% OFF</span></div><button class="add-btn" data-add="${p.id}">ADD TO BAG +</button></div></article>`).join("");}
+function setCategory(cat){activeCategory=cat;document.querySelectorAll("[data-category]").forEach(b=>b.classList.toggle("selected",b.classList.contains("filter-chip")&&b.dataset.category===cat));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.category===cat));renderProducts();$("#products").scrollIntoView({behavior:"smooth",block:"start"});}
+function updateBag(){const count=cart.reduce((s,x)=>s+x.qty,0);$("#bagCount").textContent=count;$("#drawerCount").textContent=`(${count})`;$("#cartSubtotal").textContent=money(cart.reduce((s,x)=>s+x.price*x.qty,0));$("#cartItems").innerHTML=cart.length?cart.map(x=>`<div class="cart-item"><img src="${x.image}" alt=""><div><h4>${x.name}</h4><p>${x.brand}</p><b>${money(x.price)}</b><div class="qty-controls"><button data-qty="${x.id}" data-delta="-1">−</button><span>${x.qty}</span><button data-qty="${x.id}" data-delta="1">+</button></div><button class="remove-btn" data-remove="${x.id}">REMOVE</button></div></div>`).join(""):'<div class="empty-cart">Your bag is waiting for something lovely.</div>';save();}
+function updateWishlist(){$("#wishlistItems").innerHTML=wishlist.length?wishlist.map(id=>{const p=products.find(x=>x.id===id);return `<div class="cart-item"><img src="${p.image}" alt=""><div><h4>${p.name}</h4><p>${p.brand}</p><b>${money(p.price)}</b><button class="remove-btn" data-wish="${p.id}">REMOVE FROM WISHLIST</button></div></div>`}).join(""):'<div class="empty-cart">No saved styles yet. Tap a heart to save a favourite.</div>';save();}
+function addToCart(id){const p=products.find(x=>x.id===id),item=cart.find(x=>x.id===id);if(item)item.qty++;else cart.push({...p,qty:1});updateBag();toast("Added to your bag ✨");}
+function openDrawer(id){$("#overlay").classList.add("show");$(id).classList.add("open");}
+function closeAll(){$("#overlay").classList.remove("show");document.querySelectorAll(".drawer").forEach(d=>d.classList.remove("open"));$("#checkoutModal").classList.remove("show");}
+document.addEventListener("click",e=>{const add=e.target.closest("[data-add]");if(add)addToCart(+add.dataset.add);const wish=e.target.closest("[data-wish]");if(wish){const id=+wish.dataset.wish;wishlist=wishlist.includes(id)?wishlist.filter(x=>x!==id):[...wishlist,id];renderProducts();updateWishlist();}const qty=e.target.closest("[data-qty]");if(qty){const item=cart.find(x=>x.id===+qty.dataset.qty);item.qty+=+qty.dataset.delta;if(item.qty<1)cart=cart.filter(x=>x.id!==item.id);updateBag();}const remove=e.target.closest("[data-remove]");if(remove){cart=cart.filter(x=>x.id!==+remove.dataset.remove);updateBag();}const cat=e.target.closest("[data-category]");if(cat)setCategory(cat.dataset.category);if(e.target.closest("[data-close]"))closeAll();});
+$("#searchInput").addEventListener("input",renderProducts);$("#sortSelect").addEventListener("change",renderProducts);$("#priceFilter").addEventListener("change",renderProducts);
+$("#cartOpen").onclick=()=>openDrawer("#cartDrawer");$("#wishlistOpen").onclick=()=>{updateWishlist();openDrawer("#wishlistDrawer")};$("#overlay").onclick=closeAll;
+$("#shopNow").onclick=()=>$("#products").scrollIntoView({behavior:"smooth"});$("#menuToggle").onclick=()=>$(".main-nav").classList.toggle("show");
+$("#checkoutBtn").onclick=()=>{if(!cart.length){toast("Your bag is empty");return;}closeAll();$("#checkoutModal").classList.add("show");};
+$("#checkoutModal").addEventListener("click",e=>{if(e.target.id==="checkoutModal")closeAll()});
+$("#checkoutForm").onsubmit=e=>{e.preventDefault();cart=[];updateBag();closeAll();e.target.reset();toast("Order placed! Thanks for shopping with S2Fashions.");};
+$("#newsletterForm").onsubmit=e=>{e.preventDefault();e.target.reset();toast("You're on the list. Welcome to S2Fashions!");};
+renderProducts();updateBag();
+
+// Excel/CSV import: files are parsed locally in the browser with SheetJS.
+let importedWorkbook=null;
+const excelInput=document.querySelector("#excelFile");
+if(excelInput){
+  excelInput.addEventListener("change",async e=>{
+    const file=e.target.files[0]; if(!file)return;
+    const status=document.querySelector("#excelStatus"), results=document.querySelector("#excelResults");
+    status.classList.remove("error"); status.textContent="Reading your file…"; results.hidden=true;
+    try{
+      if(!window.XLSX)throw new Error("The spreadsheet reader could not load. Check your internet connection and try again.");
+      const data=await file.arrayBuffer();
+      importedWorkbook=XLSX.read(data,{type:"array",cellDates:true});
+      if(!importedWorkbook.SheetNames.length)throw new Error("No worksheets were found in this file.");
+      document.querySelector("#excelFileName").textContent=file.name;
+      const select=document.querySelector("#sheetSelect");
+      select.replaceChildren(...importedWorkbook.SheetNames.map(name=>{const opt=document.createElement("option");opt.value=name;opt.textContent=name;return opt;}));
+      select.onchange=renderExcelSheet;
+      renderExcelSheet(); results.hidden=false;
+      status.textContent=`File ready: ${file.name}`;
+    }catch(err){status.textContent=err.message||"Could not read this file.";status.classList.add("error");}
+  });
+}
+function renderExcelSheet(){
+  if(!importedWorkbook)return;
+  const name=document.querySelector("#sheetSelect").value;
+  const sheet=importedWorkbook.Sheets[name];
+  const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});
+  const limited=rows.slice(0,501).map(row=>row.slice(0,30));
+  const maxCols=Math.max(0,...limited.map(row=>row.length));
+  const table=document.querySelector("#excelTable"); table.replaceChildren();
+  if(!limited.length||!maxCols){const p=document.createElement("p");p.textContent="This worksheet is empty.";table.append(p);document.querySelector("#excelMeta").textContent=" · 0 rows";return;}
+  const thead=document.createElement("thead"),headRow=document.createElement("tr");
+  for(let i=0;i<maxCols;i++){const th=document.createElement("th");th.textContent=String(limited[0][i]??`Column ${i+1}`);headRow.append(th);} thead.append(headRow);table.append(thead);
+  const tbody=document.createElement("tbody");
+  limited.slice(1).forEach(row=>{const tr=document.createElement("tr");for(let i=0;i<maxCols;i++){const td=document.createElement("td");td.textContent=String(row[i]??"");td.title=td.textContent;tr.append(td);}tbody.append(tr);});table.append(tbody);
+  const totalRows=Math.max(0,rows.length-1);
+  document.querySelector("#excelMeta").textContent=` · ${totalRows} data rows · ${maxCols} columns${totalRows>500||maxCols>30?" · preview limited":""}`;
+}

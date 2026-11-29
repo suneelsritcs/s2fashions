@@ -3,151 +3,131 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Excel Chinese to English Extractor</title>
-  <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 1100px;
-      margin: 40px auto;
-      padding: 0 20px;
-      background: #f8fafc;
-      color: #1e293b;
-    }
-    .upload-box {
-      background: #ffffff;
-      padding: 24px;
-      border-radius: 10px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    button {
-      background: #2563eb;
-      color: #ffffff;
-      border: none;
-      padding: 10px 18px;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:disabled {
-      background: #94a3b8;
-      cursor: not-allowed;
-    }
-    #status {
-      margin-top: 14px;
-      font-weight: 500;
-      color: #475569;
-    }
-    .table-wrapper {
-      margin-top: 24px;
-      overflow-x: auto;
-      background: #ffffff;
-      border-radius: 10px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    th, td {
-      border: 1px solid #e2e8f0;
-      padding: 10px 14px;
-      text-align: left;
-    }
-    th {
-      background: #f1f5f9;
-      font-weight: 600;
-    }
-    tr:nth-child(even) td {
-      background: #f8fafc;
-    }
-  </style>
+  <meta name="description" content="Shop the latest fashion for women, men and kids at S2Fashions." />
+  <title>S2Fashions — Fashion for Every You</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <h2>Excel Chinese → English Viewer</h2>
+  <div class="top-strip">✨ EXTRA 20% OFF ON YOUR FIRST ORDER · USE CODE <b>HELLO20</b></div>
+  <header class="header">
+    <a class="brand" href="#"><span class="brand-mark">S</span> S2FASHIONS<span class="brand-dot">.</span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <button class="nav-link active" data-category="All">NEW & TRENDING</button>
+      <button class="nav-link" data-category="Women">WOMEN</button>
+      <button class="nav-link" data-category="Men">MEN</button>
+      <button class="nav-link" data-category="Kids">KIDS</button>
+      <button class="nav-link" data-category="Accessories">ACCESSORIES</button>
+    </nav>
+    <div class="header-actions">
+      <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search for products, brands..." /></label>
+      <button class="icon-action" id="wishlistOpen" aria-label="Wishlist">♡<small>Wishlist</small></button>
+      <button class="icon-action" id="cartOpen" aria-label="Shopping bag">♧<small>Bag <b id="bagCount">0</b></small></button>
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">☰</button>
+    </div>
+  </header>
 
-  <form id="uploadForm" class="upload-box">
-    <input type="file" id="excelFile" name="excelFile" accept=".xlsx,.xls,.csv" required />
-    <button type="submit" id="submitBtn">Upload & Translate</button>
-  </form>
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">THE NEW SEASON EDIT · 2026</p>
+        <h1>Style that speaks<br><em>your language.</em></h1>
+        <p class="hero-text">Fresh fits, feel-good fabrics and all the little details that make a look yours.</p>
+        <button class="primary-btn" id="shopNow">EXPLORE THE EDIT <span>↗</span></button>
+        <div class="hero-note"><span class="note-line"></span> NEW DROPS EVERY WEEK</div>
+      </div>
+      <div class="hero-visual">
+        <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1100&q=85" alt="Fashion models in modern street style" />
+        <div class="hero-sticker">THE<br><b>STYLE</b><br>CLUB ✳</div>
+        <div class="hero-caption">DRESS LIKE YOU MEAN IT.</div>
+      </div>
+    </section>
 
-  <div id="status"></div>
-  <div class="table-wrapper" id="tableContainer"></div>
+    <section class="benefits">
+      <div><span>↗</span><p><b>Free delivery</b><small>On orders over ₹999</small></p></div>
+      <div><span>↺</span><p><b>Easy returns</b><small>7-day return policy</small></p></div>
+      <div><span>◇</span><p><b>Secure checkout</b><small>Safe & easy payments</small></p></div>
+      <div><span>✦</span><p><b>Fresh styles</b><small>New looks every week</small></p></div>
+    </section>
 
-  <script>
-    const form = document.getElementById('uploadForm');
-    const statusDiv = document.getElementById('status');
-    const tableContainer = document.getElementById('tableContainer');
-    const submitBtn = document.getElementById('submitBtn');
+    <section class="category-section">
+      <div class="section-heading"><div><p class="eyebrow">FIND YOUR FIT</p><h2>Shop by <em>category</em></h2></div><p class="muted">A little something for everyone.</p></div>
+      <div class="category-grid">
+        <button class="category-tile women-tile" data-category="Women"><span>01 / HER EDIT</span><b>WOMEN</b><i>Explore collection ↗</i></button>
+        <button class="category-tile men-tile" data-category="Men"><span>02 / HIS EDIT</span><b>MEN</b><i>Explore collection ↗</i></button>
+        <button class="category-tile kids-tile" data-category="Kids"><span>03 / LITTLE ONES</span><b>KIDS</b><i>Explore collection ↗</i></button>
+        <button class="category-tile acc-tile" data-category="Accessories"><span>04 / FINISHING TOUCH</span><b>ACCESSORIES</b><i>Explore collection ↗</i></button>
+      </div>
+    </section>
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fileInput = document.getElementById('excelFile');
-      if (!fileInput.files.length) return;
+    <section class="products-section" id="products">
+      <div class="section-heading product-heading"><div><p class="eyebrow">CURATED FOR YOU</p><h2>Trending <em>right now</em></h2></div><div class="product-tools"><span id="resultCount">8 styles</span><select id="sortSelect" aria-label="Sort products"><option value="featured">Sort: Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div></div>
+      <div class="filter-row">
+        <div class="filter-chips">
+          <button class="filter-chip selected" data-category="All">All styles</button>
+          <button class="filter-chip" data-category="Women">Women</button>
+          <button class="filter-chip" data-category="Men">Men</button>
+          <button class="filter-chip" data-category="Kids">Kids</button>
+          <button class="filter-chip" data-category="Accessories">Accessories</button>
+        </div>
+        <select id="priceFilter" aria-label="Filter by price"><option value="all">Price: Any</option><option value="under1000">Under ₹1,000</option><option value="1000to2000">₹1,000 – ₹2,000</option><option value="over2000">Above ₹2,000</option></select>
+      </div>
+      <div class="product-grid" id="productGrid"></div>
+      <p class="empty-state" id="emptyState" hidden>No styles found. Try another search or category.</p>
+    </section>
 
-      const formData = new FormData();
-      formData.append('excelFile', fileInput.files[0]);
+    <section class="excel-section" id="excel-tools">
+      <div class="section-heading"><div><p class="eyebrow">DATA IMPORT TOOL</p><h2>Upload & view <em>Excel data</em></h2></div><p class="muted">Read spreadsheets and preview their contents.</p></div>
+      <div class="excel-panel">
+        <div class="excel-upload-row">
+          <div class="excel-upload-copy"><span class="excel-file-icon">▦</span><div><b>Choose an Excel file</b><small>Supports .xlsx, .xls and .csv · processed in your browser</small></div></div>
+          <label class="upload-btn" for="excelFile">UPLOAD FILE ↗</label>
+          <input id="excelFile" type="file" accept=".xlsx,.xls,.csv" hidden />
+        </div>
+        <div id="excelStatus" class="excel-status" aria-live="polite">No file selected yet.</div>
+        <div id="excelResults" class="excel-results" hidden>
+          <div class="excel-result-head"><div><b id="excelFileName">Workbook</b><small id="excelMeta"></small></div><label class="sheet-select-label">Worksheet <select id="sheetSelect"></select></label></div>
+          <div class="excel-table-wrap"><table class="excel-table" id="excelTable"></table></div>
+          <p class="excel-footnote">Previewing up to 500 rows and 30 columns. Your file is read locally and is not uploaded to a server.</p>
+        </div>
+      </div>
+    </section>
 
-      submitBtn.disabled = true;
-      statusDiv.textContent = 'Extracting and translating Excel data...';
-      tableContainer.innerHTML = '';
+    <section class="newsletter">
+      <div><p class="eyebrow">THE S2FASHIONS LETTER</p><h2>Good style. <em>Great inbox.</em></h2><p>Get first dibs on new drops, edits and members-only offers.</p></div>
+      <form id="newsletterForm"><input type="email" placeholder="Your email address" required /><button class="primary-btn">SIGN ME UP ↗</button></form>
+    </section>
+  </main>
 
-      try {
-        const response = await fetch('/upload', {
-          method: 'POST',
-          body: formData,
-        });
+  <footer class="footer"><a class="brand" href="#"><span class="brand-mark">S</span> S2FASHIONS<span class="brand-dot">.</span></a><p>Fashion for every you. Made for your everyday.</p><div>© 2026 S2Fashions · All rights reserved</div></footer>
 
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Upload failed');
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer" id="cartDrawer" aria-label="Shopping bag">
+    <div class="drawer-head"><div><p class="eyebrow">YOUR PICKS</p><h2>Your bag <span id="drawerCount">(0)</span></h2></div><button class="close-btn" data-close>×</button></div>
+    <div class="drawer-items" id="cartItems"></div>
+    <div class="cart-summary"><div><span>Subtotal</span><b id="cartSubtotal">₹0</b></div><small>Shipping and discounts calculated at checkout.</small><button class="primary-btn checkout-btn" id="checkoutBtn">CONTINUE TO CHECKOUT ↗</button></div>
+  </aside>
+  <aside class="drawer" id="wishlistDrawer" aria-label="Wishlist">
+    <div class="drawer-head"><div><p class="eyebrow">SAVED FOR LATER</p><h2>Your wishlist</h2></div><button class="close-btn" data-close>×</button></div>
+    <div class="drawer-items" id="wishlistItems"></div>
+  </aside>
 
-        renderTable(data.rows);
-        statusDiv.textContent = `Loaded sheet "${data.sheetName}" (${data.rows.length} rows).`;
-      } catch (err) {
-        statusDiv.textContent = `Error: ${err.message}`;
-      } finally {
-        submitBtn.disabled = false;
-      }
-    });
-
-    function renderTable(rows) {
-      if (!rows || !rows.length) {
-        tableContainer.innerHTML = '<p style="padding:16px;">No data found.</p>';
-        return;
-      }
-
-      const table = document.createElement('table');
-      const thead = document.createElement('thead');
-      const tbody = document.createElement('tbody');
-
-      // First row as table header
-      const headerRow = document.createElement('tr');
-      rows[0].forEach((cell) => {
-        const th = document.createElement('th');
-        th.textContent = cell;
-        headerRow.appendChild(th);
-      });
-      thead.appendChild(headerRow);
-
-      // Remaining rows as table body
-      for (let i = 1; i < rows.length; i++) {
-        const tr = document.createElement('tr');
-        rows[i].forEach((cell) => {
-          const td = document.createElement('td');
-          td.textContent = cell;
-          tr.appendChild(td);
-        });
-        tbody.appendChild(tr);
-      }
-
-      table.appendChild(thead);
-      table.appendChild(tbody);
-      tableContainer.appendChild(table);
-    }
-  </script>
+  <div class="modal-wrap" id="checkoutModal">
+    <div class="checkout-modal">
+      <button class="close-btn modal-close" data-close>×</button>
+      <p class="eyebrow">ALMOST YOURS</p><h2>Checkout</h2><p class="muted">This is a demo checkout. No payment will be collected.</p>
+      <form id="checkoutForm" class="checkout-form">
+        <label>Full name<input required placeholder="Your name" /></label>
+        <label>Email address<input type="email" required placeholder="you@example.com" /></label>
+        <label>Delivery address<textarea required rows="3" placeholder="House no., street, city, PIN code"></textarea></label>
+        <button class="primary-btn">PLACE DEMO ORDER ↗</button>
+      </form>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
