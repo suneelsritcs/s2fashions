@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excel Chinese to English Extractor</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 1100px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f8fafc;
+      color: #1e293b;
+    }
+    .upload-box {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    #status {
+      margin-top: 14px;
+      font-weight: 500;
+      color: #475569;
+    }
+    .table-wrapper {
+      margin-top: 24px;
+      overflow-x: auto;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 10px 14px;
+      text-align: left;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 600;
+    }
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <h2>Excel Chinese → English Viewer</h2>
+
+  <form id="uploadForm" class="upload-box">
+    <input type="file" id="excelFile" name="excelFile" accept=".xlsx,.xls,.csv" required />
+    <button type="submit" id="submitBtn">Upload & Translate</button>
+  </form>
+
+  <div id="status"></div>
+  <div class="table-wrapper" id="tableContainer"></div>
+
+  <script>
+    const form = document.getElementById('uploadForm');
+    const statusDiv = document.getElementById('status');
+    const tableContainer = document.getElementById('tableContainer');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById('excelFile');
+      if (!fileInput.files.length) return;
+
+      const formData = new FormData();
+      formData.append('excelFile', fileInput.files[0]);
+
+      submitBtn.disabled = true;
+      statusDiv.textContent = 'Extracting and translating Excel data...';
+      tableContainer.innerHTML = '';
+
+      try {
+        const response = await fetch('/upload', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Upload failed');
+
+        renderTable(data.rows);
+        statusDiv.textContent = `Loaded sheet "${data.sheetName}" (${data.rows.length} rows).`;
+      } catch (err) {
+        statusDiv.textContent = `Error: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    function renderTable(rows) {
+      if (!rows || !rows.length) {
+        tableContainer.innerHTML = '<p style="padding:16px;">No data found.</p>';
+        return;
+      }
+
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      const tbody = document.createElement('tbody');
+
+      // First row as table header
+      const headerRow = document.createElement('tr');
+      rows[0].forEach((cell) => {
+        const th = document.createElement('th');
+        th.textContent = cell;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      // Remaining rows as table body
+      for (let i = 1; i < rows.length; i++) {
+        const tr = document.createElement('tr');
+        rows[i].forEach((cell) => {
+          const td = document.createElement('td');
+          td.textContent = cell;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+
+      table.appendChild(thead);
+      table.appendChild(tbody);
+      tableContainer.appendChild(table);
+    }
+  </script>
+</body>
+</html>
