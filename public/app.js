@@ -58,37 +58,63 @@ if(excelInput){
     }catch(err){status.textContent=err.message||"Could not read this file.";status.classList.add("error");}
   });
 }
-function normalizeZipPath(path){const parts=[];for(const part of path.split("/")){if(!part||part===".")continue;if(part==="..")parts.pop();else parts.push(part);}return parts.join("/");}
+function normalizeZipPath(path){
+  const parts=[];
+  for(const part of path.replace(/\\/g,"/").split("/")){
+    if(!part||part===".")continue;
+    if(part==="..")parts.pop();else parts.push(part);
+  }
+  return parts.join("/");
+}
+function xmlByLocalName(node,name){
+  return [...(node?.getElementsByTagNameNS?.("*",name)||[])];
+}
+function resolveZipTarget(baseFile,target){
+  if(!target)return "";
+  if(target.startsWith("/"))return normalizeZipPath(target);
+  return normalizeZipPath(baseFile.substring(0,baseFile.lastIndexOf("/")+1)+target);
+}
 async function extractWorkbookPhotos(buffer,workbook){
   const zip=await JSZip.loadAsync(buffer), parser=new DOMParser(), result={};
-  const readXml=async path=>{const f=zip.file(path);return f?parser.parseFromString(await f.async("text"),"application/xml"):null;};
+  const readXml=async path=>{
+    const f=zip.file(path); if(!f)return null;
+    const doc=parser.parseFromString(await f.async("text"),"application/xml");
+    if(doc.getElementsByTagName("parsererror").length)throw new Error(`Invalid workbook XML: ${path}`);
+    return doc;
+  };
+  const relMap=doc=>Object.fromEntries(xmlByLocalName(doc,"Relationship").map(r=>[r.getAttribute("Id"),r.getAttribute("Target")]));
   const wb=await readXml("xl/workbook.xml"), wbRel=await readXml("xl/_rels/workbook.xml.rels");
   if(!wb||!wbRel)return result;
-  const relTargets={};[...wbRel.getElementsByTagName("Relationship")].forEach(r=>relTargets[r.getAttribute("Id")]=normalizeZipPath("xl/"+r.getAttribute("Target")));
-  const sheets=[...wb.getElementsByTagName("sheet")];
-  for(const sheetNode of sheets){
-    const sheetName=sheetNode.getAttribute("name"), rid=sheetNode.getAttribute("r:id")||sheetNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id"), sheetPath=relTargets[rid];
+  const relTargets=relMap(wbRel);
+  for(const sheetNode of xmlByLocalName(wb,"sheet")){
+    const sheetName=sheetNode.getAttribute("name");
+    const rid=sheetNode.getAttribute("r:id")||sheetNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+    const sheetPath=resolveZipTarget("xl/workbook.xml",relTargets[rid]);
     if(!sheetPath)continue;
-    const relPath=sheetPath.replace(/([^/]+)$/,"_rels/$1.rels"), sheetRel=await readXml(relPath);
-    if(!sheetRel)continue;
-    const drawingRel=[...sheetRel.getElementsByTagName("Relationship")].find(r=>(r.getAttribute("Type")||"").endsWith("/drawing"));
+    const sheetRelPath=sheetPath.substring(0,sheetPath.lastIndexOf("/")+1)+"_rels/"+sheetPath.split("/").pop()+".rels";
+    const sheetRel=await readXml(sheetRelPath); if(!sheetRel)continue;
+    const drawingRel=xmlByLocalName(sheetRel,"Relationship").find(r=>(r.getAttribute("Type")||"").endsWith("/drawing"));
     if(!drawingRel)continue;
-    const drawingPath=normalizeZipPath(sheetPath.substring(0,sheetPath.lastIndexOf("/")+1)+drawingRel.getAttribute("Target"));
+    const drawingPath=resolveZipTarget(sheetPath,drawingRel.getAttribute("Target"));
     const drawing=await readXml(drawingPath); if(!drawing)continue;
-    const drawingRelPath=drawingPath.replace(/([^/]+)$/,"_rels/$1.rels"), drawingRels=await readXml(drawingRelPath);
-    if(!drawingRels)continue;
-    const media={};[...drawingRels.getElementsByTagName("Relationship")].forEach(r=>media[r.getAttribute("Id")]=normalizeZipPath(drawingPath.substring(0,drawingPath.lastIndexOf("/")+1)+r.getAttribute("Target")));
+    const drawingRelPath=drawingPath.substring(0,drawingPath.lastIndexOf("/")+1)+"_rels/"+drawingPath.split("/").pop()+".rels";
+    const drawingRels=await readXml(drawingRelPath); if(!drawingRels)continue;
+    const media={};
+    for(const r of xmlByLocalName(drawingRels,"Relationship"))media[r.getAttribute("Id")]=resolveZipTarget(drawingPath,r.getAttribute("Target"));
     const photos={};
-    const anchors=[...drawing.getElementsByTagName("twoCellAnchor"),...drawing.getElementsByTagName("oneCellAnchor")];
+    const anchors=[...xmlByLocalName(drawing,"twoCellAnchor"),...xmlByLocalName(drawing,"oneCellAnchor"),...xmlByLocalName(drawing,"absoluteAnchor")];
     for(const anchor of anchors){
-      const from=anchor.getElementsByTagName("from")[0], blip=anchor.getElementsByTagName("blip")[0]; if(!from||!blip)continue;
-      const row=Number(from.getElementsByTagName("row")[0]?.textContent||0)+1;
-      const embed=blip.getAttribute("r:embed")||blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","embed"), mediaPath=media[embed], mediaFile=mediaPath&&zip.file(mediaPath);
-      if(!mediaFile)continue;
-      const ext=(mediaPath.split(".").pop()||"png").toLowerCase(), mime=({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"})[ext]||"image/png";
+      const from=xmlByLocalName(anchor,"from")[0], blip=xmlByLocalName(anchor,"blip")[0];
+      if(!from||!blip)continue;
+      const rowNode=xmlByLocalName(from,"row")[0];
+      const row=Number(rowNode?.textContent||0)+1;
+      const embed=blip.getAttribute("r:embed")||blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","embed");
+      const mediaPath=media[embed], mediaFile=mediaPath&&zip.file(mediaPath); if(!mediaFile)continue;
+      const ext=(mediaPath.split(".").pop()||"png").toLowerCase();
+      const mime=({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"})[ext]||"image/png";
       photos[row]=`data:${mime};base64,${await mediaFile.async("base64")}`;
     }
-    result[sheetName]=photos;
+    if(Object.keys(photos).length)result[sheetName]=photos;
   }
   return result;
 }
@@ -101,7 +127,7 @@ function renderExcelSheet(){
   const table=document.querySelector("#excelTable"); table.replaceChildren();
   if(!limited.length||!maxCols){const p=document.createElement("p");p.textContent="This worksheet is empty.";table.append(p);document.querySelector("#excelMeta").textContent=" · 0 rows";return;}
   const headers=limited[0].map(v=>String(v??""));
-  const photoCol=headers.findIndex(h=>/^(image|images|photo|photos|picture|product image|image url|photo url|image_url)$/i.test(h.trim()));
+  const photoCol=headers.findIndex(h=>/(^|\b)(image|images|photo|photos|picture|product image|image url|photo url|image_url|picture url)(\b|$)/i.test(h.trim()));
   const embedded=embeddedPhotosBySheet[name]||{};
   const hasPhotos=photoCol>=0||Object.keys(embedded).length>0;
   const thead=document.createElement("thead"),headRow=document.createElement("tr");
@@ -119,6 +145,6 @@ function renderExcelSheet(){
     }
     tbody.append(tr);
   });table.append(tbody);
-  const totalRows=Math.max(0,rows.length-1), photoCount=Object.keys(embedded).length;
-  document.querySelector("#excelMeta").textContent=` · ${totalRows} data rows · ${maxCols} columns${hasPhotos?` · ${photoCount} embedded photos` : " · no photo column detected"}${totalRows>500||maxCols>30?" · preview limited":""}`;
+  const totalRows=Math.max(0,rows.length-1), photoCount=Object.keys(embedded).length, urlPhotoCount=photoCol>=0?limited.slice(1).filter(r=>/^https?:\/\//i.test(String(r[photoCol]||"").trim())).length:0;
+  document.querySelector("#excelMeta").textContent=` · ${totalRows} data rows · ${maxCols} columns${hasPhotos?` · ${photoCount} embedded photos${urlPhotoCount?` + ${urlPhotoCount} image links` : ""}` : " · no photo column detected"}${totalRows>500||maxCols>30?" · preview limited":""}`;
 }
